@@ -1,0 +1,113 @@
+- name: Bind | Make bind directory
+  file:
+    path: "{{ bind_config_dir }}"
+    state: directory
+    mode: 0775
+    owner: root
+
+- name: Registry | Create offline images directories
+  file: 
+    name: /tmp/images
+    state: directory
+
+- name: Bind | copy offline images
+  copy: 
+    src: "{{ BASE_DIR }}/tools/offline-images/bind-9.16-webmin-alpine.tar.gz"
+    dest: /tmp/images
+
+- name: Bind | load offline images
+  shell: "docker load -i bind-9.16-webmin-alpine.tar.gz"
+  args:
+    chdir: /tmp/images
+
+
+- name: Bind | docker tag images
+  shell: |
+    docker tag cc650c30c1e8 {{docker_registry_url}}/dns/bind:{{bind_image_tag}}
+
+- name: Bind | Copy bind launch script
+  template:
+    src: bind.j2
+    dest: "{{ BIN_DIR }}/bind"
+    owner: 'root'
+    mode: 0750
+    backup: yes
+
+- name: Bind | Copy bind.service systemd file
+  template:
+    src: "bind.service.j2"
+    dest: /etc/systemd/system/bind.service
+    backup: yes
+
+- name: Bind | reload bind
+  systemd:
+    daemon_reload: true
+
+- name: Bind | Ensure bind is running
+  service:
+    name: bind
+    state: started
+    enabled: yes
+
+- name: Bind | wait until webmin is running
+  wait_for: 
+    port: "{{ WEBMIN_INIT_REDIRECT_PORT }}"
+    delay: 2
+
+
+- name: Bind | "copy users info for manage dns"
+  template:
+    src: miniserv.users.j2
+    dest: "{{ webmin_etc_dir }}/miniserv.users"
+    mode: '0755'
+  run_once: true
+
+
+- name: Bind | Ensure bind is running
+  service:
+    name: bind
+    state: restarted
+
+- name: Bind | "login webmin to create a cookie"
+  uri:
+    url: "{{ bind_master_url }}/session_login.cgi"
+    method: POST
+    body_format: form-urlencoded
+    status_code: [301,302]
+    body:
+      user: admin
+      pass: "{{ ROOT_PASSWORD }}"
+      enter: Sign in
+    return_content: yes
+    headers:
+      Cookie: "testing=1"
+  register: login
+  # run_once: true
+  # delegate_to: "{{ bind_master }}"
+  retries: 30
+  delay: 5
+  until: "'set_cookie' in login"
+  changed_when: false    
+
+- debug: var=login verbosity=0
+
+- name: Bind | "set default menu tab for bind"
+  lineinfile:
+    dest: "{{ webmin_etc_dir }}/config"
+    line: "{{ item }}"
+  with_items:
+    - "deftab=webmin"
+    - "gotoone=1"
+    - "nowebminup="
+    - "nohostname=0"
+    - "notabs=0"
+    - "gotomodule=bind8"
+    - "nomoduleup="
+
+- name: Bind | "set language to zh_CN for user bind"
+  lineinfile:
+    dest: "{{ webmin_etc_dir }}/config"
+    line: 'lang_bind=zh_CN.UTF-8'
+  run_once: true
+  delegate_to: "{{item}}"
+  loop: "{{ groups['bind'] }}"

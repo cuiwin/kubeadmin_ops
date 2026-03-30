@@ -1,0 +1,12 @@
+  - name: Install haproxy
+    package: name=haproxy state=latest
+
+  - name: Configure haproxy
+    template: 
+      src: haproxy.cfg.j2 
+      dest: /etc/haproxy/haproxy.cfg
+
+  - name: Configure haproxy services
+    shell: |
+      systemctl daemon-reload && systemctl enable haproxy && systemctl restart haproxy
+    

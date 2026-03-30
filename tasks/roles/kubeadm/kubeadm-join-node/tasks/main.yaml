@@ -1,0 +1,41 @@
+  # - name: Check if kubelet.conf exists
+  #   stat:
+  #     path: "/etc/kubernetes/kubelet.conf"
+  #   register: kubelet_conf
+
+  - name: check cluster
+    shell: "kubectl get nodes | grep {{inventory_hostname}} &> /dev/null && echo 1 || echo 0"
+    delegate_to: "{{ groups['kubeadm-master'][0] }}"
+    register: node_exist
+
+  - name: get token
+    shell: kubeadm token list | grep default-node-token | grep -v TOKEN | awk -F" "  '{print $1}'
+    delegate_to: "{{ groups['kubeadm-master'][0] }}"
+    register: str_token
+  - debug: var=str_token.stdout verbosity=0
+
+  - name: get ca hash
+    shell: openssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | openssl rsa -pubin -outform der 2>/dev/null | openssl dgst -sha256 -hex | sed 's/^.* //'
+    delegate_to: "{{ groups['kubeadm-master'][0] }}"
+    register: ca_cert_hash
+  - debug: var=ca_cert_hash.stdout verbosity=0  
+
+  
+  - name: Join to Kubernetes cluster
+    when: 
+      - node_exist.stdout == "0"
+    shell: |
+      kubeadm join {{ LOAD_BALANCER_DNS }}:{{ LOAD_BALANCER_PORT }} --token {{ str_token.stdout }} \
+                   --discovery-token-ca-cert-hash sha256:{{ca_cert_hash.stdout}}
+
+  - name: check cluster
+    shell: kubectl get nodes
+    delegate_to: "{{ groups['kubeadm-master'][0] }}"
+    register: nodes_infos
+    until: nodes_infos.stdout.find('NotReady') == -1
+    retries: 20
+    delay: 10
+
+  - debug: var=nodes_infos
+    retries: 5
+    delay: 2 

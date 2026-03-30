@@ -1,0 +1,96 @@
+# 安装docker registry
+
+- name: Registry | check container registry exists
+  shell: docker inspect registry-srv &> /dev/null && echo 0 || echo 1
+  register: exists_registry
+
+- block:
+  - name: Registry | Create certs directories
+    file: 
+      name: /etc/registry/auth
+      state: directory
+
+  - name: Registry | copy certs
+    copy:
+      src: htpasswd
+      dest: "/etc/registry/auth/htpasswd"
+
+  - name: Registry | copy and unarchive registry.tar.gz
+    copy:
+      src: "{{ BASE_DIR }}/tools/offline-images/registry.tar.gz"
+      dest: "/tmp"
+
+  - name: Registry | Create registry directories
+    file: 
+      name: /data/registry
+      state: directory
+
+  - name: Registry | docker load images
+    shell: docker load -i /tmp/registry.tar.gz
+
+  - name: Registry | docker run registry
+    shell: | 
+          docker run -d -p 5000:5000 \ 
+           -v /etc/registry/auth:/auth \
+           -v /data/registry:/var/lib/registry \
+           -e "REGISTRY_AUTH=htpasswd" \
+           -e "REGISTRY_AUTH_HTPASSWD_REALM=Registry Realm" \
+           -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd \
+           --restart=always  \
+           --name registry-srv registry
+  when: exists_registry.stdout == "1"
+
+
+# docker registry web  
+# url https://hub.docker.com/r/hyper/docker-registry-web/
+
+# 新增dns服务器
+- name: Registry | add dns 
+  lineinfile:
+    state: present
+    line: nameserver {{ groups['bind'][0] }}
+    dest: /etc/resolv.conf
+
+
+- name: Registry | get offline images
+  shell: "ls {{BASE_DIR}}/tools/offline-images"
+  register: offline_images
+  connection: local
+
+- debug: var=offline_images.stdout_lines verbosity=0  
+
+- name: Registry | Create offline images directories
+  file: 
+    name: /tmp/images
+    state: directory
+
+- name: Registry | copy offline images
+  copy: 
+    src: "{{ BASE_DIR }}/tools/offline-images/{{item}}"
+    dest: /tmp/images
+  with_items: "{{offline_images.stdout_lines}}"
+
+
+- name: Registry | load offline images
+  shell: "docker load -i {{item}}"
+  args:
+    chdir: /tmp/images
+  with_items: "{{offline_images.stdout_lines}}"
+
+
+- name: Registry | docker tag images
+  shell: |
+    docker tag cc650c30c1e8 {{docker_registry_url}}/dns/bind:{{bind_image_tag}}
+
+
+- name: Registry | docker login
+  shell: |
+    docker login -u {{registry_name}} -p {{registry_passwd}} {{docker_registry_url}}
+
+
+- name: Registry | docker push images
+  shell: |
+    docker push {{docker_registry_url}}/dns/bind:{{bind_image_tag}}
+
+# curl -u 'admin:Fl8nWNKBQ!T1' reg.innerk8s.io:5000/v2/_catalog
+

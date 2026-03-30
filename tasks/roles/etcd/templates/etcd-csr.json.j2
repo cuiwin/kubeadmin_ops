@@ -1,0 +1,23 @@
+{
+  "CN": "etcd",
+  "hosts": [
+{% for HOST in groups['etcd'] %}
+    "{{ HOST }}",
+{% endfor %}
+    "127.0.0.1",
+    "localhost"
+  ],
+  "key": {
+    "algo": "rsa",
+    "size": 2048
+  },
+  "names": [
+    {
+      "C": "CN",
+      "ST": "Beijing",
+      "L": "Beijing",
+      "O": "DC",
+      "OU": "System"
+    }
+  ]
+}

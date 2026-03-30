@@ -1,0 +1,27 @@
+---
+
+# kubeadm部署高可用k8s集群,堆叠模式etcd
+
+- hosts: kubeadm-master,kubeadm-join-master,kubeadm-nodes
+  roles:
+    - role: init
+    - role: docker
+    - role: kubeadm/kubeadm-install
+
+- hosts: haproxy
+  roles:
+    - role: load_balance/haproxy
+
+- hosts: kubeadm-master
+  roles:
+    - role: kubeadm/kubeadm-prepare-images
+    - role: kubeadm/kubeadm-init
+    - role: network  
+
+- hosts: kubeadm-join-master
+  roles:
+    - role: kubeadm/kubeadm-join-master
+
+- hosts: kubeadm-nodes
+  roles:
+    - role: kubeadm/kubeadm-join-node

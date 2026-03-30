@@ -1,0 +1,58 @@
+# yum --showduplicates list kubeadm
+
+# --------  安装基本配置  ----------
+BASE_DIR: "/data/ansible/kubeadm_ops"
+BIN_DIR: "/usr/local/bin"
+CA_DIR: "/etc/kubernetes/pki"
+CA_ETCD_DIR: "/etc/kubernetes/pki/etcd"
+
+# ------- 镜像仓库      ------------
+docker_registry_url: "reg.innerk8s.io:5000"
+docker_aliregistry_url: "registry.cn-hangzhou.aliyuncs.com"
+docker_pull_registry_url: "registry.cn-hangzhou.aliyuncs.com/google_containers"
+registry_name: admin
+registry_passwd: Fl8nWNKBQ!T1
+
+
+# --------  Bind 安装 ------------
+bind_config_dir: /etc/bind
+webmin_etc_dir: /etc/bind/webmin/etc
+WEBMIN_INIT_REDIRECT_PORT: 10000
+ROOT_PASSWORD: 3+4NwLv-FeZ#
+bind_master_ip: "{{ groups['bind']|first }}"
+bind_master_url: "http://{{ bind_master_ip }}:{{ WEBMIN_INIT_REDIRECT_PORT }}"
+cluster_name: cluster.local
+ns_domain: "{{ cluster_name | default(cluster.local) }}"
+WEBMIN_INIT_REFERERS: "ns1.yyuap.io"
+bind_image_repo: "{{ docker_registry_url }}/dns/bind"
+bind_image_tag: 9.16-webmin-alpine
+
+
+# 单点安装
+kubeadm_version: 1.20.15
+pod_network_cidr: 10.10.0.0/16
+service_cidr: 10.20.0.0/16
+
+
+# 高可用负载DNS地址 
+LOAD_BALANCER_DNS: apiserver.innerk8s.io
+LOAD_BALANCER_PORT: 8443
+
+
+# Network implementation('flannel', 'calico', 'canal')
+network: calico
+network_dir: /etc/kubernetes/network
+network_interface: ''
+flannel_cni_opts: "--iface={{ network_interface }}"
+
+
+# ---------ETCD 配置--------------
+ETCD_DATA_DIR: "/data/etcd"
+ETCD_VERSION: v3.4.21
+# etcd 集群间通信的IP和端口, 根据etcd组成员自动生成
+TMP_NODES: "{% for h in groups['etcd'] %}{{ hostvars[h]['ETCD_NAME'] }}=https://{{ h }}:2380,{% endfor %}"
+ETCD_NODES: "{{ TMP_NODES.rstrip(',') }}"
+
+# etcd 集群初始状态 new/existing
+CLUSTER_STATE: "new"
+

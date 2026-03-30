@@ -1,0 +1,9 @@
+- include: install.yaml
+
+  # - import_tasks: uninstall.yaml
+  #   tags:
+  #     - etcd-uninstall
+
+
+
+

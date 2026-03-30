@@ -1,0 +1,2 @@
+- name: Include install.yaml
+  include_tasks: install.yaml

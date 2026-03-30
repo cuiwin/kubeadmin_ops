@@ -1,0 +1,6 @@
+---
+
+# 初始化安装 registry
+- hosts: registry
+  roles:
+    - role: registry

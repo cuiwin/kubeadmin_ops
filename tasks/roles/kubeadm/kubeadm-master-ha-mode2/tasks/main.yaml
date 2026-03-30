@@ -1,0 +1,170 @@
+  - name: Check if kubeadm has already run
+    stat:
+      path: "/etc/kubernetes/pki/ca.key"
+    register: kubeadm_ca
+
+  # - name: scp /etc/kubernetes/pki/etcd/
+  #   copy:
+  #     src: "{{item}}"
+  #     dest: "{{item}}"
+  #   with_items:
+  #     - /etc/kubernetes/pki/etcd/ca.crt
+  #     - /etc/kubernetes/pki/apiserver-etcd-client.crt
+  #     - /etc/kubernetes/pki/apiserver-etcd-client.key
+  #   delegate_to: "{{ groups['kubeadm-etcd'][0] }}"   
+
+  - name: make sure exists of/etc/kubernetes/pki/etcd
+    file:
+      path: /etc/kubernetes/pki/etcd
+      state: directory
+
+  - name: scp /etc/kubernetes/pki/etcd/
+    shell: |
+      scp /etc/kubernetes/pki/etcd/ca.crt root@{{inventory_hostname}}:/etc/kubernetes/pki/etcd/ca.crt
+      scp /etc/kubernetes/pki/apiserver-etcd-client.crt root@{{inventory_hostname}}:/etc/kubernetes/pki/apiserver-etcd-client.crt
+      scp /etc/kubernetes/pki/apiserver-etcd-client.key root@{{inventory_hostname}}:/etc/kubernetes/pki/apiserver-etcd-client.key
+    delegate_to: "{{ groups['etcd'][0] }}"   
+
+  - name: Check vip
+    shell: ip a | grep {{VIP}} &> /dev/null  && echo 1 || echo 0
+    register: is_vip
+
+  - block:
+      - name: make sure exists of /usr/local/kubernetes/manifests
+        file:
+          path: /usr/local/kubernetes/manifests
+          state: directory
+
+      - name: Configure kubeadm
+        template: 
+          src: kubeadm-config.yaml.j2
+          dest: /usr/local/kubernetes/manifests/kubeadm-config.yaml
+
+      # - name: Generate certificate keys
+      #   shell: kubeadm alpha certificates certificate-key
+      #   register: certificate_key
+
+      - name: kubeadm init
+        shell: |
+          kubeadm  init --config kubeadm-config.yaml --upload-certs
+        args:
+          chdir: /usr/local/kubernetes/manifests
+        when: not kubeadm_ca.stat.exists 
+        run_once: yes
+        register: init_cluster
+
+      - debug: var=init_cluster verbosity=0
+
+
+      # - name: re upload certs and get certificate key
+      #   shell: kubeadm init phase upload-certs --upload-certs > /tmp/upload-certs.log
+      # - name: get certificate key
+
+      #   shell: cat /tmp/upload-certs.log | tail -n 1
+      #   register: certificate_key
+      # - debug: var=certificate_key.stdout verbosity=0
+      
+
+      - name: Create Kubernetes config directory
+        file:
+          path: ".kube/"
+          state: directory
+
+      - name: Copy admin.conf to Home directory
+        when: init_cluster is succeeded
+        copy:
+          src: "/etc/kubernetes/admin.conf"
+          dest: ".kube/config"
+          owner: "{{ ansible_user | default(ansible_user_id) }}"
+          group: "{{ ansible_user | default(ansible_user_id) }}"
+          mode: 0755
+          remote_src: true
+
+    when: vip == "on"  and  is_vip.stdout == "1"
+
+  - name: check cluster node_exist
+    shell: "kubectl get nodes -o wide | grep {{inventory_hostname}} &> /dev/null && echo 1 || echo 0"
+    delegate_to: "{{ VIP }}"
+    register: node_exist
+
+
+  - block: 
+      - name: make sure exists of /etc/kubernetes/pki/etcd
+        file:
+          path: /etc/kubernetes/pki/etcd
+          state: directory
+
+      - name: get token
+        shell: kubeadm token list | grep system:bootstrap  | awk -F" "  '{print $1}'
+        delegate_to: "{{ groups['kubeadm-master'][0] }}"
+        register: str_token
+        until: str_token.stderr == ""
+        retries: 20
+        delay: 5
+
+      - debug: var=str_token.stdout verbosity=0
+        delegate_to: "{{ groups['kubeadm-master'][0] }}"
+        retries: 5
+        delay: 2
+
+      - name: get ca hash
+        shell: openssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | openssl rsa -pubin -outform der 2>/dev/null | openssl dgst -sha256 -hex | sed 's/^.* //'
+        delegate_to: "{{ VIP }}"
+        register: ca_cert_hash
+      - debug: var=ca_cert_hash.stdout verbosity=0
+
+      # - name: get certificate key
+      #   shell: cat /tmp/upload-certs.log | tail -n 1
+      #   delegate_to: "{{ VIP }}"
+      #   register: certificate_key
+      # - debug: var=certificate_key.stdout verbosity=0
+
+      # 复制密钥
+      - name: make sure exists of /etc/kubernetes/pki/etcd
+        file:
+          path: /etc/kubernetes/pki/etcd
+          state: directory
+
+      - name: scp /etc/kubernetes/admin.conf
+        shell: scp /etc/kubernetes/admin.conf root@{{inventory_hostname}}:/etc/kubernetes
+        delegate_to: "{{ VIP }}"
+
+      - name: scp /etc/kubernetes/pki/
+        shell: scp /etc/kubernetes/pki/{ca.*,sa.*,front-proxy-ca.*} root@{{inventory_hostname}}:/etc/kubernetes/pki
+        delegate_to: "{{ VIP }}"
+
+      - name: scp /etc/kubernetes/pki/etcd/
+        shell: scp /etc/kubernetes/pki/etcd/ca.* root@{{inventory_hostname}}:/etc/kubernetes/pki/etcd
+        delegate_to: "{{ VIP }}"    
+
+
+      - name: Create Kubernetes config directory
+        file:
+          path: ".kube/"
+          state: directory
+
+      - name: Copy admin.conf to Home directory
+        when: init_cluster is succeeded
+        copy:
+          src: "/etc/kubernetes/admin.conf"
+          dest: ".kube/config"
+          owner: "{{ ansible_user | default(ansible_user_id) }}"
+          group: "{{ ansible_user | default(ansible_user_id) }}"
+          mode: 0755
+          remote_src: true
+
+
+      - name: Join to Kubernetes cluster
+        shell: |
+          kubeadm join  master.k8s.io:16443 --token {{ str_token.stdout }} \
+                --discovery-token-ca-cert-hash sha256:{{ca_cert_hash.stdout}} \
+                --control-plane
+
+    when: node_exist.stdout == "0" and  vip == "off"
+
+  - name: check cluster
+    shell: kubectl get nodes
+    delegate_to: "{{ VIP }}"
+    register: nodes_infos
+
+  - debug: var=nodes_infos

@@ -1,0 +1,31 @@
+---
+
+- hosts: kubeadm-join-newmaster
+  vars:
+  tasks:
+  - name: clear
+    shell: |
+        kubeadm reset -f
+        rm -rf  /etc/systemd/system/kubelet.service.d/20-etcd-service-manager.conf
+        rm -rf /tmp/kubeadmcfg.yaml
+        systemctl daemon-reload
+        systemctl stop kubelet
+        yum remove kubelet -y
+        yum remove kubectl -y
+        yum remove kubeadm -y
+        iptables -F && iptables -t nat -F && iptables -t mangle -F && iptables -X
+        systemctl restart docker
+        systemctl stop etcd
+        rm -rf /etc/kubernetes
+        rm -rf /var/lib/etcd
+        rm -rf /data/etcd
+        rm -rf /root/.kube/config
+        docker system prune -af
+
+
+- hosts: kubeadm-join-newmaster
+  roles:
+    - role: init
+    - role: docker
+    - role: kubeadm/kubeadm-install  
+    - role: kubeadm/kubeadm-join-master

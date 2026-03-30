@@ -1,0 +1,71 @@
+
+
+- name: Create {{ CA_DIR }} directory.
+  file: name={{ item }} state=directory
+  with_items:
+  - "{{ BIN_DIR }}"
+  - "{{ CA_ETCD_DIR }}"
+  connection: local
+
+- name: Install cfssl tools.
+  copy: 
+    src: "{{ BASE_DIR }}/tools/cfssl/{{ item }}" 
+    dest: "{{ BIN_DIR }}/{{ item }}" 
+    mode: 0755
+  with_items:
+  - cfssl
+  - cfssl-certinfo
+  - cfssljson
+
+- name: Copy certificate config files
+  template: src=ca-etcd-config.json.j2 dest={{ CA_ETCD_DIR }}/ca-etcd-config.json
+
+- name: Copy certificate csr file
+  template: src=ca-etcd-csr.json.j2 dest={{ CA_ETCD_DIR }}/ca-etcd-csr.json
+
+- name: Gen ca certificate
+  shell: >-
+    {{ BIN_DIR }}/cfssl gencert -initca ca-etcd-csr.json | {{ BIN_DIR }}/cfssljson -bare ca-etcd
+  args:
+    chdir: "{{CA_ETCD_DIR}}"
+
+- name: Copy etcd certificates csr file
+  template: 
+    src: etcd-csr.json.j2
+    dest: "{{CA_ETCD_DIR}}/etcd-csr.json"
+
+- name: Gen etcd certificates
+  shell: "{{ BIN_DIR }}/cfssl gencert \
+        -ca={{CA_ETCD_DIR}}/ca-etcd.pem \
+        -ca-key={{CA_ETCD_DIR}}/ca-etcd-key.pem \
+        -config={{CA_ETCD_DIR}}/ca-etcd-config.json \
+        -profile=etcd-ca {{CA_ETCD_DIR}}/etcd-csr.json | {{ BIN_DIR }}/cfssljson -bare etcd"
+  args:
+    chdir: "{{CA_ETCD_DIR}}"
+
+- name: Copy etcd client certificates csr file
+  template: 
+    src: client-etcd-csr.json.j2
+    dest: "{{CA_DIR}}/client-etcd-csr.json"
+
+- name: Gen etcd client certificates
+  shell: "{{ BIN_DIR }}/cfssl gencert \
+        -ca={{CA_ETCD_DIR}}/ca-etcd.pem \
+        -ca-key={{CA_ETCD_DIR}}/ca-etcd-key.pem \
+        -config={{CA_ETCD_DIR}}/ca-etcd-config.json \
+        -profile=etcd-ca {{CA_DIR}}/client-etcd-csr.json | {{ BIN_DIR }}/cfssljson -bare apiserver-etcd-client"
+  args:
+    chdir: "{{CA_DIR}}"
+
+- name: rename certs
+  shell: >-
+      cp ca-etcd.pem ca.crt
+  args:
+    chdir: "{{CA_ETCD_DIR}}"
+
+- name: rename certs
+  shell: >-
+      cp apiserver-etcd-client.pem apiserver-etcd-client.crt &&
+      cp apiserver-etcd-client-key.pem apiserver-etcd-client.key
+  args:
+    chdir: "{{CA_DIR}}"    

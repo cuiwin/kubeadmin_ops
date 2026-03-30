@@ -1,0 +1,45 @@
+---
+
+# kubeadm部署高可用k8s集群,外部etcd
+
+# 所有主机初始化
+- hosts: kubeadm-master,kubeadm-nodes,kubeadm-join-master
+  roles:
+    - role: init
+  # tasks:
+  # - name: 配置主机DNS,指向自定义dns
+  #   template: 
+  #     src: roles/init/templates/resolv.conf.j2 
+  #     dest: /etc/resolv.conf
+
+
+# 准备etcd 证书
+- hosts: localhost
+  roles:
+    - role: certs
+
+# 二进制安装etcd
+- hosts: etcd
+  roles:
+  - role: init
+  - { role: etcd }
+
+
+- hosts: kubeadm-master,kubeadm-nodes,kubeadm-join-master
+  roles:
+    - role: docker
+    - role: kubeadm/kubeadm-install
+
+- hosts: kubeadm-master
+  roles:
+    - role: kubeadm/kubeadm-prepare-images
+    - role: kubeadm/kubeadm-init
+    - role: network  
+
+- hosts: kubeadm-join-master
+  roles:
+    - role: kubeadm/kubeadm-join-master
+
+- hosts: kubeadm-nodes
+  roles:
+    - role: kubeadm/kubeadm-join-node

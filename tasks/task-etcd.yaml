@@ -1,0 +1,12 @@
+---
+
+# 准备etcd 证书
+- hosts: localhost
+  roles:
+    - role: certs
+
+# 初始化安装 etcd
+- hosts: etcd
+  roles:
+    - { role: etcd }
+    

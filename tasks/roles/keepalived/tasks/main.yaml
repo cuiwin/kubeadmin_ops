@@ -1,0 +1,20 @@
+  - name: Detect preferred eth
+    shell: "ip a|grep '{{ inventory_hostname }}/'|awk '{print $NF}'"
+    register: preferred_eth
+
+  - name: Set fact PREFERRED_ETH
+    set_fact: PREFERRED_ETH="{{ preferred_eth.stdout }}"
+
+  - name: Install keepalived
+    package: name=keepalived state=latest
+
+  - name: Configure keepalived
+    template: 
+      src: keepalived.conf.j2 
+      dest: /etc/keepalived/keepalived.conf
+  
+  - name: Configure keepalived services
+    shell: |
+      systemctl daemon-reload && systemctl enable keepalived && systemctl restart keepalived
+    
+    

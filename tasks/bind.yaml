@@ -1,0 +1,6 @@
+---
+
+# 初始化安装 bind
+- hosts: bind
+  roles:
+    - role: bind

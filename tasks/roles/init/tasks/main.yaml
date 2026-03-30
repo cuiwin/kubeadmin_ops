@@ -1,0 +1,45 @@
+  - name: Init | env init
+    script: files/init_env.sh
+
+  - name: set hostname
+    shell: "hostnamectl set-hostname {{nodename}}"
+  
+  - name: Configure /etc/hosts
+    template: 
+      src: hosts.j2
+      dest: /etc/hosts
+
+  - name: make sure exists of /root/.ssh
+    file:
+      path: /root/.ssh
+      state: directory
+
+  - name: "for without password login"    
+    copy:
+      src: files/ssh/id_rsa
+      dest: /root/.ssh/id_rsa
+      mode: 0600
+  
+  - name: "for without password login"
+    copy:
+      src: files/ssh/id_rsa.pub
+      dest: /root/.ssh/id_rsa.pub
+      mode: 0600
+
+  - name: "for without password login"
+    copy:
+      src: files/ssh/authorized_keys
+      dest: /root/.ssh/authorized_keys
+      mode: 0600  
+
+# 新增dns服务器
+  - name: "Init | 配置DNS"
+    template: 
+      src: resolv.conf.j2 
+      dest: /etc/resolv.conf
+
+  # - name: "for without password login"
+  #   copy:
+  #     src: files/ssh/known_hosts
+  #     dest: /root/.ssh/known_hosts
+  #     mode: 0755      

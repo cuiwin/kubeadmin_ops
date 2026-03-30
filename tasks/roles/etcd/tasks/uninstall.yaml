@@ -1,0 +1,10 @@
+- name: Stop etcd service
+  systemd:
+    name: etcd
+    state: stopped
+
+- name: delete {{ CA_DIR }} directory.
+  file: name={{ item }} state=absent
+  with_items:
+  - "{{ CA_DIR }}"
+  - "{{ ETCD_DATA_DIR }}"

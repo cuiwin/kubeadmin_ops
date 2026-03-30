@@ -1,0 +1,35 @@
+[Unit]
+Description=Etcd Server
+After=network.target
+After=network-online.target
+Wants=network-online.target
+Documentation=https://github.com/coreos
+
+[Service]
+Type=notify
+OOMScoreAdjust=-1000
+WorkingDirectory={{ ETCD_DATA_DIR }}
+ExecStart={{ BIN_DIR }}/etcd \
+  --name={{ ETCD_NAME }} \
+  --cert-file={{CA_ETCD_DIR}}/etcd.pem \
+  --key-file={{CA_ETCD_DIR}}/etcd-key.pem \
+  --peer-cert-file={{CA_ETCD_DIR}}/etcd.pem \
+  --peer-key-file={{CA_ETCD_DIR}}/etcd-key.pem \
+  --trusted-ca-file={{CA_ETCD_DIR}}/ca-etcd.pem \
+  --peer-trusted-ca-file={{CA_ETCD_DIR}}/ca-etcd.pem \
+  --initial-advertise-peer-urls=https://{{ inventory_hostname }}:2380 \
+  --listen-peer-urls=https://{{ inventory_hostname }}:2380 \
+  --listen-client-urls=https://{{ inventory_hostname }}:2379,https://127.0.0.1:2379 \
+  --advertise-client-urls=https://{{ inventory_hostname }}:2379 \
+  --initial-cluster-token=etcd-cluster-0 \
+  --initial-cluster={{ ETCD_NODES }} \
+  --initial-cluster-state={{ CLUSTER_STATE }} \
+  --client-cert-auth=true \
+  --peer-client-cert-auth=true \
+  --data-dir={{ ETCD_DATA_DIR }} 
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

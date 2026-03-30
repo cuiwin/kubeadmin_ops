@@ -1,0 +1,35 @@
+---
+- hosts: kubeadm-master,kubeadm-nodes,etcd,kubeadm-join-master
+  vars:
+  tasks:
+  - name: reset cluster
+    shell: |
+        kubeadm reset -f
+        rm -rf  /etc/systemd/system/kubelet.service.d/20-etcd-service-manager.conf
+        rm -rf /tmp/kubeadmcfg.yaml
+        systemctl daemon-reload
+        systemctl stop kubelet
+        yum remove kubelet -y
+        yum remove kubectl -y
+        yum remove kubeadm -y
+        iptables -F && iptables -t nat -F && iptables -t mangle -F && iptables -X
+        systemctl stop docker
+        rm -f /usr/bin/containerd
+        rm -f /usr/bin/containerd-shim
+        rm -f /usr/bin/ctr
+        rm -f /usr/bin/docker
+        rm -f /usr/bin/dockerd
+        rm -f /usr/bin/docker-init
+        rm -f /usr/bin/docker-proxy
+        rm -f /usr/bin/runc
+        rm -rf /etc/kubernetes
+        systemctl stop etcd
+        rm -rf /var/lib/etcd
+        rm -rf /data/etcd
+        rm -f /etc/systemd/system/etcd.service
+        rm -f /usr/local/bin/etcd*
+        rm -rf /root/.kube/config
+        rm -rf /etc/docker/daemon.json
+        rm -rf /var/lib/calico
+        docker system prune -af
+        

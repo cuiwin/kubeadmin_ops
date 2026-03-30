@@ -1,0 +1,55 @@
+- name: Create etcd Directorys.
+  file: name={{ item }} state=directory
+  with_items:
+  - "{{ BIN_DIR }}"
+  - "{{ CA_ETCD_DIR }}"
+  - "{{ ETCD_DATA_DIR }}"
+
+- name: 分发etcd证书相关
+  copy: 
+    src: "{{ CA_ETCD_DIR }}/{{ item }}" 
+    dest: "{{ CA_ETCD_DIR }}/{{ item }}"
+  with_items:
+  - etcd.pem
+  - etcd-key.pem
+  - ca-etcd.pem
+  #- ca.crt
+
+- name: 分发etcd证书相关
+  copy: 
+    src: "{{ CA_DIR }}/{{ item }}" 
+    dest: "{{ CA_DIR }}/{{ item }}"
+  with_items:
+  #- apiserver-etcd-client.pem
+  - apiserver-etcd-client.crt
+  #- apiserver-etcd-client-key.pem
+  - apiserver-etcd-client.key
+
+
+- name: Copy etcd binaries files
+  copy: 
+    src: "{{ BASE_DIR }}/tools/etcd/{{ ETCD_VERSION }}/{{ item }}"
+    dest: "{{ BIN_DIR }}/{{ item }}"
+    mode: 0755
+  with_items:
+  - etcd
+  - etcdctl
+
+- name: Write etcd.service systemd file
+  template: 
+    src: etcd.service.j2 
+    dest: /etc/systemd/system/etcd.service    
+
+- name: etcd service daemon_reload
+  systemd: daemon_reload=yes
+
+- name: Start etcd service
+  systemd: name=etcd enabled=yes state=started
+
+
+- name: Waiting etcd service to be started
+  shell: "systemctl status etcd.service|grep Active"
+  register: etcd_status
+  until: '"running" in etcd_status.stdout'
+  retries: 8
+  delay: 8

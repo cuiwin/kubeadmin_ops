@@ -1,0 +1,45 @@
+apiServer:
+  certSANs:
+    - kubernetes
+    - kubernetes.default
+    - kubernetes.default.svc
+    - kubernetes.default.svc.cluster.local  
+    - 127.0.0.1
+    - localhost
+    - {{LOAD_BALANCER_DNS}}
+    - {{VIP}}
+{% for host in groups['kubeadm-master']%}
+    - {{host}}
+{% endfor %}
+{% for host in groups['kubeadm-master']%}
+    - {{hostvars[host].nodename}}
+{% endfor %}
+  extraArgs:
+    authorization-mode: Node,RBAC
+  timeoutForControlPlane: 5m0s
+apiVersion: kubeadm.k8s.io/v1beta2
+certificatesDir: /etc/kubernetes/pki
+clusterName: kubernetes
+controlPlaneEndpoint: "{{LOAD_BALANCER_DNS}}:{{LOAD_BALANCER_PORT}}"
+controllerManager: {}
+dns: 
+  type: CoreDNS
+etcd:
+{% if (groups['etcd'] | length) > 0 %}
+  external:
+    endpoints:
+{% for host in groups['etcd']%}
+    - https://{{host}}:2379
+{% endfor %}
+    caFile: /etc/kubernetes/pki/etcd/ca.crt
+    certFile: /etc/kubernetes/pki/apiserver-etcd-client.crt
+    keyFile: /etc/kubernetes/pki/apiserver-etcd-client.key
+{% endif %}
+imageRepository: registry.cn-hangzhou.aliyuncs.com/google_containers
+kind: ClusterConfiguration
+kubernetesVersion: v{{kubeadm_version}}
+networking: 
+  dnsDomain: cluster.local  
+  podSubnet: {{pod_network_cidr}}
+  serviceSubnet: {{service_cidr}}
+scheduler: {}

@@ -1,0 +1,44 @@
+! Configuration File for keepalived
+
+global_defs {
+   router_id k8s
+}
+
+vrrp_script check_haproxy {
+    script "killall -0 haproxy"
+    interval 3
+    weight -2
+    fall 10
+    rise 2
+}
+
+vrrp_instance VI-kube-master {
+    {% if vip == "on" %}
+    state MASTER
+    {% else %}
+    state BACKUP
+    {% endif %}
+    interface {{ PREFERRED_ETH }}
+    virtual_router_id 51
+    {% if vip == "on" %}
+    priority 250
+    {% else %}
+    {% if inventory_hostname == groups['kubeadm-master'][1] %}
+    priority 200
+    {% else %}
+    priority 150
+    {% endif %}    
+    {% endif %}
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass ceb1b3ec013d66163d6ab
+    }
+    virtual_ipaddress {
+        {{ VIP }} 
+    }
+    track_script {
+        check_haproxy
+    }
+
+}

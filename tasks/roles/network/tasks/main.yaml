@@ -1,0 +1,20 @@
+  # network
+  - name: clear network_dir
+    file:
+      path: "{{ network_dir }}"
+      state: absent    
+
+  - name: Create Kubernetes addon directory
+    file:
+      path: "{{ network_dir }}"
+      state: directory
+
+  - name: "copy {{network}}.yml " 
+    template: 
+      src: "{{network}}.yml.j2"
+      dest: "{{network_dir}}/{{network}}.yml"
+
+
+  - name: "Create {{ network }} network daemonset"
+    shell: kubectl apply  -f {{ network_dir }}/
+    run_once: true

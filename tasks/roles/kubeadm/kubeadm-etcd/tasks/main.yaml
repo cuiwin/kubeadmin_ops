@@ -1,0 +1,57 @@
+  - name: kubeadm-etcd | make sure exists of /etc/systemd/system/kubelet.service.d
+    file:
+      path: /etc/systemd/system/kubelet.service.d
+      state: directory 
+
+  - name: kubeadm-etcd | Configure kubelet
+    template: 
+      src: 20-etcd-service-manager.conf.j2
+      dest: /etc/systemd/system/kubelet.service.d/20-etcd-service-manager.conf
+
+  - name: kubeadm-etcd | restart kubelet
+    shell:  systemctl daemon-reload &&  systemctl restart kubelet 
+
+  - name: kubeadm-etcd | check kubelet 
+    shell: systemctl status kubelet
+    register: kubelet_status
+
+  - name: kubeadm-etcd | check kubelet
+    debug: var=kubelet_status
+
+  
+  - name: kubeadm-etcd | Configure kubeadm
+    template: 
+      src: kubeadmcfg.yaml.j2
+      dest: /tmp/kubeadmcfg.yaml
+
+  - name: kubeadm-etcd | Generating etcd  ca certs     
+    shell: kubeadm init phase certs etcd-ca
+    delegate_to: "{{ groups['etcd'][0] }}"
+
+  - name: kubeadm-etcd | make sure exists of /etc/kubernetes/pki/etcd
+    file:
+      path: /etc/kubernetes/pki/etcd
+      state: directory
+
+  - name: kubeadm-etcd | scp etcd ca certs to others 
+    shell: scp /etc/kubernetes/pki/etcd/{ca.crt,ca.key} root@{{inventory_hostname}}:/etc/kubernetes/pki/etcd
+    when: inventory_hostname == groups['etcd'][1]
+    delegate_to: "{{ groups['etcd'][0] }}"
+
+  - name: kubeadm-etcd | scp etcd ca certs to others 
+    shell: scp /etc/kubernetes/pki/etcd/{ca.crt,ca.key} root@{{inventory_hostname}}:/etc/kubernetes/pki/etcd
+    when: inventory_hostname == groups['etcd'][2]
+    delegate_to: "{{ groups['etcd'][0] }}"
+
+  - name: Generating etcd certs     
+    shell: |
+      kubeadm init phase certs etcd-server --config=/tmp/kubeadmcfg.yaml
+      kubeadm init phase certs etcd-peer --config=/tmp/kubeadmcfg.yaml
+      kubeadm init phase certs etcd-healthcheck-client --config=/tmp/kubeadmcfg.yaml
+      kubeadm init phase certs apiserver-etcd-client --config=/tmp/kubeadmcfg.yaml
+  
+  # - name: chage tag for image pause
+  #   shell: docker tag {{docker_aliregistry_url}}/google_containers/pause:3.2  {{docker_registry_url}}/google_containers/pause:3.2
+
+  - name: kubeadm init etcd
+    shell: kubeadm init phase etcd local --config=/tmp/kubeadmcfg.yaml
