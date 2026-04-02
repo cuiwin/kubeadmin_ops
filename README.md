@@ -3,8 +3,6 @@
 ###  准备信息
 kubeadm 镜像提前准备
 
-
-
 ####  master部署: 
 ansible-playbook -i hosts tasks/task-single-init.yaml
 

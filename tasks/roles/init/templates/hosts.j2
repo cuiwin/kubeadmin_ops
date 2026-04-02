@@ -4,6 +4,15 @@
 {% for host in groups['kubeadm-master']%}
 {{host}} {{hostvars[host].nodename}}
 {% endfor %}
+
+{% if 'kubeadm-join-master' in groups %}
 {% for host in groups['kubeadm-join-master']%}
 {{host}} {{hostvars[host].nodename}}
 {% endfor %}
+{% endif %}
+
+{% if 'kubeadm-nodes' in groups %}
+{% for host in groups['kubeadm-nodes']%}
+{{host}} {{hostvars[host].nodename}}
+{% endfor %}
+{% endif %}

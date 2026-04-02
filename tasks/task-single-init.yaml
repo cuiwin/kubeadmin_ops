@@ -1,0 +1,15 @@
+---
+
+# kubeadm部署单机k8s集群
+
+- hosts: kubeadm-master
+  roles:
+    - role: init
+    - role: docker
+    - role: kubeadm/kubeadm-install
+
+- hosts: kubeadm-master
+  roles:
+    - role: kubeadm/kubeadm-prepare-images
+    - role: kubeadm/kubeadm-init
+    - role: network

@@ -1,11 +1,91 @@
-  - name: Init | env init
-    script: files/init_env.sh
+
+
+  - name: Init | Stop firewalld
+    systemd:
+      name: firewalld
+      state: stopped
+      enabled: no
+
+  - name: Init | Disable SELinux
+    selinux:
+      state: disabled
+
+  - name: Init | Disable swap
+    command: swapoff -a
+    changed_when: yes
+
+  - name: Init | Set swappiness to 0
+    sysctl:
+      name: vm.swappiness
+      value: "0"
+      state: present
+      reload: yes
+
+  - name: Init | Comment swap in fstab
+    replace:
+      path: /etc/fstab
+      regexp: '^(.*swap.*)$'
+      replace: '#\1'
+
+  - name: Init | Configure kernel parameters for k8s
+    copy:
+      content: |
+        net.ipv4.ip_forward = 1
+        net.bridge.bridge-nf-call-ip6tables = 1
+        net.bridge.bridge-nf-call-iptables = 1
+      dest: /etc/sysctl.d/k8s.conf
+
+  - name: Init | Load br_netfilter module
+    modprobe:
+      name: br_netfilter
+      state: present
+
+  - name: Init | Apply sysctl settings
+    command: sysctl -p /etc/sysctl.d/k8s.conf
+    changed_when: yes
+
+  - name: Init | Configure ipvs modules
+    copy:
+      content: |
+        #!/bin/bash
+        modprobe -- ip_vs
+        modprobe -- ip_vs_rr
+        modprobe -- ip_vs_wrr
+        modprobe -- ip_vs_sh
+        modprobe -- nf_conntrack
+      dest: /etc/sysconfig/modules/ipvs.modules
+      mode: '0755'
+
+  - name: Init | Load ipvs modules
+    command: /bin/bash /etc/sysconfig/modules/ipvs.modules
+    changed_when: yes
+
+  - name: Init | Remove existing /etc/localtime
+    file:
+      path: /etc/localtime
+      state: absent
+
+  - name: Init | Set timezone to Asia/Shanghai
+    file:
+      src: /usr/share/zoneinfo/Asia/Shanghai
+      dest: /etc/localtime
+      state: hard
+
+  # - name: Install ntpdate
+  #   yum:
+  #     name: ntpdate
+  #     state: present
+
+  # - name: Sync time with ntp
+  #   command: ntpdate 2.cn.pool.ntp.org
+  #   changed_when: yes
 
   - name: set hostname
-    shell: "hostnamectl set-hostname {{nodename}}"
-  
+    hostname:
+      name: "{{nodename}}"
+
   - name: Configure /etc/hosts
-    template: 
+    template:
       src: hosts.j2
       dest: /etc/hosts
 
@@ -14,12 +94,12 @@
       path: /root/.ssh
       state: directory
 
-  - name: "for without password login"    
+  - name: "for without password login"
     copy:
       src: files/ssh/id_rsa
       dest: /root/.ssh/id_rsa
       mode: 0600
-  
+
   - name: "for without password login"
     copy:
       src: files/ssh/id_rsa.pub
@@ -30,16 +110,16 @@
     copy:
       src: files/ssh/authorized_keys
       dest: /root/.ssh/authorized_keys
-      mode: 0600  
+      mode: 0600
 
 # 新增dns服务器
-  - name: "Init | 配置DNS"
-    template: 
-      src: resolv.conf.j2 
-      dest: /etc/resolv.conf
+  # - name: "Init | 配置DNS"
+  #   template:
+  #     src: resolv.conf.j2
+  #     dest: /etc/resolv.conf
 
   # - name: "for without password login"
   #   copy:
   #     src: files/ssh/known_hosts
   #     dest: /root/.ssh/known_hosts
-  #     mode: 0755      
+  #     mode: 0755
