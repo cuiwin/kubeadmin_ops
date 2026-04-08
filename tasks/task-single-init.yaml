@@ -5,11 +5,14 @@
 - hosts: kubeadm-master
   roles:
     - role: init
-    - role: docker
+    # - role: docker
+    - role: containerd
     - role: kubeadm/kubeadm-install
-
-- hosts: kubeadm-master
-  roles:
+    # 这里其实可以作为准备数据的步骤，但是依赖nerdctl和containerd.
     - role: kubeadm/kubeadm-prepare-images
-    - role: kubeadm/kubeadm-init
-    - role: network
+
+# - hosts: kubeadm-master
+#   roles:
+#     - role: kubeadm/kubeadm-prepare-images
+#     - role: kubeadm/kubeadm-init
+#     - role: network

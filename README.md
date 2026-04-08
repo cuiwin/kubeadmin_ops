@@ -1,3 +1,17 @@
+## 项目介绍
+这是一个基于ansible的kubeadm部署项目，用于部署单节点和高可用的kubernetes集群。
+
+## 必要条件
++ ansible 部署完成
++ hosts 配置完成
++ group_vars/all 配置完成
++ tools/ 目录存在
+  + tools/ 目录下 containerd 安装包
++ kubeadm 镜像提前准备
+
+
+
+
 ## 单节点集群
 
 ###  准备信息
@@ -11,6 +25,8 @@ ansible-playbook -i hosts tasks/task-add-node.yaml
 
 #### 卸载:
 ansible-playbook -i hosts tasks/task-reset.yaml
+
+
 
 
 ## 高可用集群

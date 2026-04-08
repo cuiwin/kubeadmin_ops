@@ -5,7 +5,7 @@
   - debug: var=kubeadm_images.stdout_lines verbosity=0
 
   - name: docker pull images
-    shell: docker pull "{{item}}"
+    shell: nerdctl pull "{{item}}"
     with_items: "{{kubeadm_images.stdout_lines}}"
 
   - name: copy push_images.sh 
@@ -14,6 +14,6 @@
       dest: /tmp/push_images.sh
       mode: 0755
 
-  - name: docker push images to registry
+  - name: nerdctl push images to registry
     shell: "bash /tmp/push_images.sh {{item}}"
     with_items: "{{kubeadm_images.stdout_lines}}"

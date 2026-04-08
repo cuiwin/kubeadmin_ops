@@ -10,7 +10,7 @@
   #     - is_kubeadm.stdout == "0"
 
   - block:
-    - name: add kubernetes repo
+    - name: add kubernetes repo (legacy for < 1.29)
       shell: |
         cat <<EOF > /etc/yum.repos.d/kubernetes.repo
         [kubernetes]
@@ -21,13 +21,47 @@
         repo_gpgcheck=0
         gpgkey=https://mirrors.aliyun.com/kubernetes/yum/doc/yum-key.gpg https://mirrors.aliyun.com/kubernetes/yum/doc/rpm-package-key.gpg
         EOF
-        
-    when: 
+      when:
+        - kubeadm_version is version('1.29', '<')
+
+    - name: add kubernetes repo (new for >= 1.29)
+      shell: |
+        cat <<'EOF' > /etc/yum.repos.d/kubernetes.repo
+        [kubernetes]
+        name=Kubernetes
+        baseurl=https://mirrors.aliyun.com/kubernetes-new/core/stable/v{{ kubeadm_version | regex_replace('^(\d+\.\d+).*$', '\1') }}/rpm/
+        enabled=1
+        gpgcheck=1
+        gpgkey=https://mirrors.aliyun.com/kubernetes-new/core/stable/v{{ kubeadm_version | regex_replace('^(\d+\.\d+).*$', '\1') }}/rpm/repodata/repomd.xml.key
+        EOF
+      when:
+        - kubeadm_version is version('1.29', '>=')
+
+    when:
       - is_kubeadm.stdout == "0"
 
-  - name: yum install kubeadm
+  - name: clean yum cache and rebuild cache
+    shell: yum clean all && yum makecache
+    changed_when: true
+    when:
+      - is_kubeadm.stdout == "0"
+
+  - name: check available kubeadm versions in repo
+    shell: yum list --showduplicates kubeadm --disableexcludes=kubernetes
+    register: kubeadm_available_versions
+    changed_when: false
+    when:
+      - is_kubeadm.stdout == "0"
+
+  - name: debug show available kubeadm versions
+    debug:
+      msg: "{{ kubeadm_available_versions.stdout_lines }}"
+    when:
+      - is_kubeadm.stdout == "0"
+
+  - name: yum install kubeadm kubelet kubectl
     yum:
-      name: ['kubeadm-{{kubeadm_version}}', 'kubelet-{{kubeadm_version}}', 'kubectl-{{kubeadm_version}}']
+      name: ['kubeadm-{{kubeadm_version}}*', 'kubelet-{{kubeadm_version}}*', 'kubectl-{{kubeadm_version}}*']
       state: present
       update_cache: yes
     retries: 5

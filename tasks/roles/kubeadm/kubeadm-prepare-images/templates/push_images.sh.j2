@@ -3,6 +3,6 @@
 old_image=$1
 new_image=`echo $old_image | sed 's#{{docker_aliregistry_url}}#{{docker_registry_url}}#g'`
 
-docker tag $old_image $new_image
+nerdctl tag $old_image $new_image
 
-docker push $new_image
+nerdctl push $new_image

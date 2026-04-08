@@ -1,0 +1,6 @@
+server = "{{ containerd_docker_io_server }}"
+
+{% for mirror in containerd_docker_io_mirrors %}
+[host."{{ mirror.url }}"]
+  capabilities = {{ mirror.capabilities }}
+{% endfor %}

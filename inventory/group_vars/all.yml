@@ -1,7 +1,7 @@
 # yum --showduplicates list kubeadm
-
+---
 # --------  安装基本配置  ----------
-BASE_DIR: "/data/ansible/kubeadm_ops"
+BASE_DIR: "/data/ansible_projects/kubeadmin_ops"
 BIN_DIR: "/usr/local/bin"
 CA_DIR: "/etc/kubernetes/pki"
 CA_ETCD_DIR: "/etc/kubernetes/pki/etcd"
@@ -28,10 +28,10 @@ bind_image_repo: "{{ docker_registry_url }}/dns/bind"
 bind_image_tag: 9.16-webmin-alpine
 
 
-# 单点安装
-kubeadm_version: 1.20.15
+# 部署配置 同时对应了 kubectl kubelet 版本
+kubeadm_version: 1.31.0
 pod_network_cidr: 10.10.0.0/16
-service_cidr: 10.20.0.0/16
+service_cidr: 10.96.0.0/16
 
 
 # 高可用负载DNS地址 
@@ -55,4 +55,18 @@ ETCD_NODES: "{{ TMP_NODES.rstrip(',') }}"
 
 # etcd 集群初始状态 new/existing
 CLUSTER_STATE: "new"
+
+# ---------containerd 配置--------------
+nerdctl_version: 1.7.7
+nerdctl_full_tarball: "nerdctl-full-{{ nerdctl_version }}-linux-amd64.tar.gz"
+containerd_config_dir: /etc/containerd
+containerd_docker_io_server: "https://registry-1.docker.io"
+containerd_docker_io_mirrors:
+  - url: "https://docker.1ms.run"
+    capabilities: ["pull", "resolve"]
+  - url: "https://docker.m.daocloud.io"
+    capabilities: ["pull", "resolve"]
+  - url: "https://mirror.ccs.tencentyun.com"
+    capabilities: ["pull", "resolve"]
+
 

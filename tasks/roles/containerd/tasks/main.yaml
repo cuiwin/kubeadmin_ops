@@ -1,0 +1,81 @@
+---
+- name: containerd | Create required directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0755
+  with_items:
+  - "{{ containerd_config_dir }}"
+
+- name: containerd | Copy nerdctl-full tarball from local tools directory
+  copy:
+    src: "{{ BASE_DIR }}/tools/{{ nerdctl_full_tarball }}"
+    dest: "/tmp/{{ nerdctl_full_tarball }}"
+    mode: 0644
+
+- name: containerd | Unpack containerd binaries from nerdctl-full tarball
+  unarchive:
+    src: "/tmp/{{ nerdctl_full_tarball }}"
+    dest: /usr/local/bin
+    remote_src: yes
+    extra_opts: --strip-components=1
+    include:
+    - bin/*
+  when: ansible_architecture == "x86_64"
+
+- name: containerd | Generate default config
+  command: containerd config default
+  register: containerd_config_output
+  changed_when: true
+
+- name: containerd | Write default config to file
+  copy:
+    content: "{{ containerd_config_output.stdout }}"
+    dest: "{{ containerd_config_dir }}/config.toml"
+    mode: 0644
+
+- name: containerd | Set config_path for certs.d in config.toml
+  replace:
+    path: "{{ containerd_config_dir }}/config.toml"
+    regexp: '^config_path = ""'
+    replace: 'config_path = "/etc/containerd/certs.d"'
+
+- name: containerd | Create certs.d docker.io directory
+  file:
+    path: "{{ containerd_config_dir }}/certs.d/docker.io"
+    state: directory
+    mode: 0755
+
+- name: containerd | Write hosts.toml with docker mirror configuration
+  template:
+    src: hosts.toml.j2
+    dest: "{{ containerd_config_dir }}/certs.d/docker.io/hosts.toml"
+    mode: 0644
+
+- name: containerd | Write containerd.service systemd file
+  template:
+    src: containerd.service.j2
+    dest: /etc/systemd/system/containerd.service
+
+- name: containerd | Systemd daemon-reload
+  systemd:
+    daemon_reload: yes
+
+- name: containerd | Enable and start containerd service
+  systemd:
+    name: containerd
+    enabled: yes
+    state: started
+
+- name: containerd | Waiting for containerd service to be started
+  shell: "systemctl status containerd | grep Active"
+  register: containerd_status
+  until: '"running" in containerd_status.stdout'
+  retries: 8
+  delay: 5
+  changed_when: false
+
+- name: containerd | Clean up temporary tarball
+  file:
+    path: "/tmp/{{ nerdctl_full_tarball }}"
+    state: absent
