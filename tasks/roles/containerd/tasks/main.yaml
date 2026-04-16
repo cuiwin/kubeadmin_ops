@@ -13,15 +13,31 @@
     dest: "/tmp/{{ nerdctl_full_tarball }}"
     mode: 0644
 
-- name: containerd | Unpack containerd binaries from nerdctl-full tarball
+- name: containerd | Unpack containerd binaries and CNI plugins from nerdctl-full tarball
   unarchive:
     src: "/tmp/{{ nerdctl_full_tarball }}"
-    dest: /usr/local/bin
+    dest: /tmp
     remote_src: yes
-    extra_opts: --strip-components=1
-    include:
-    - bin/*
+    # extra_opts: --strip-components=2
   when: ansible_architecture == "x86_64"
+
+- name: containerd | Copy binaries to /usr/local/bin
+  shell: |
+    cp -af /tmp/bin/* /usr/local/bin/
+  when: ansible_architecture == "x86_64"
+
+- name: containerd | Create /opt/cni/bin directory
+  file:
+    path: /opt/cni/bin
+    state: directory
+    mode: 0755
+
+- name: containerd | Copy CNI plugins to /opt/cni/bin
+  shell: |
+    cp -af /tmp/libexec/cni/* /opt/cni/bin/
+  when: ansible_architecture == "x86_64"
+
+
 
 - name: containerd | Generate default config
   command: containerd config default
@@ -40,6 +56,12 @@
     regexp: '^config_path = ""'
     replace: 'config_path = "/etc/containerd/certs.d"'
 
+- name: containerd | Set sandbox_image to use mirror registry
+  replace:
+    path: "{{ containerd_config_dir }}/config.toml"
+    regexp: '^\s*sandbox_image = "registry.k8s.io/pause:3\.(\d+)"'
+    replace: '  sandbox_image = "{{ docker_pull_registry_url }}/pause:3.\1"'
+
 - name: containerd | Create certs.d docker.io directory
   file:
     path: "{{ containerd_config_dir }}/certs.d/docker.io"
@@ -51,6 +73,20 @@
     src: hosts.toml.j2
     dest: "{{ containerd_config_dir }}/certs.d/docker.io/hosts.toml"
     mode: 0644
+
+- name: containerd | Create private registry directory
+  file:
+    path: "{{ containerd_config_dir }}/certs.d/{{ docker_registry_url }}"
+    state: directory
+    mode: 0755
+  when: docker_registry_url is defined and docker_registry_url != ""
+
+- name: containerd | Write private registry hosts.toml configuration
+  template:
+    src: private-registry-hosts.toml.j2
+    dest: "{{ containerd_config_dir }}/certs.d/{{ docker_registry_url }}/hosts.toml"
+    mode: 0644
+  when: docker_registry_url is defined and docker_registry_url != ""
 
 - name: containerd | Write containerd.service systemd file
   template:

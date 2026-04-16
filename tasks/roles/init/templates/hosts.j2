@@ -16,3 +16,14 @@
 {{host}} {{hostvars[host].nodename}}
 {% endfor %}
 {% endif %}
+
+{% if docker_registry_url is defined and docker_registry_url != "" %}
+{{docker_registry_ip}} {{docker_registry_url}}
+{% endif %}
+
+{% if LOAD_BALANCER_CONTROL_PLANE_ENDPOINTS is defined and LOAD_BALANCER_CONTROL_PLANE_ENDPOINTS != "" %}
+{% if groups['kubeadm-master']|length > 0 %}
+{{ groups['kubeadm-master']|first }} {{LOAD_BALANCER_CONTROL_PLANE_ENDPOINTS}}
+{% endif %}
+{% endif %}
+

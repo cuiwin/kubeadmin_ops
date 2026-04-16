@@ -1,0 +1,6 @@
+  ---
+
+# 初始化安装 harbor
+- hosts: harbor
+  roles:
+    - role: harbor

@@ -1,0 +1,10 @@
+server = "{{ registry_protocol }}://{{ docker_registry_url }}"
+
+[host."{{ registry_protocol }}://{{ docker_registry_url }}"]
+  capabilities = ["pull", "resolve", "push"]
+  skip_verify = true
+{% if registry_name and registry_passwd %}
+[host."{{ registry_protocol }}://{{ docker_registry_url }}".auth]
+  username = "{{ registry_name }}"
+  password = "{{ registry_passwd }}"
+{% endif %}

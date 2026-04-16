@@ -13,18 +13,22 @@ function usage(){
         etcd)
             diyecho "安装:\n start_job.sh etcd install"  $ECHO_COLOR
         ;;
+        install)
+            diyecho "安装集群:\n start_job.sh install <mode>\n"  $ECHO_COLOR
+            diyecho "模式:\n"  $ECHO_COLOR
+            diyecho "  single  -- 单节点初始化"  $ECHO_COLOR
+            diyecho "  ha1     -- HA高可用 (stacked etcd)"  $ECHO_COLOR
+            diyecho "  ha2     -- HA高可用 (external etcd)"  $ECHO_COLOR
+        ;;
         reset)
             diyecho "重置:\n start_job.sh reset"  $ECHO_COLOR
-        ;;
-        single-init)
-            diyecho "单节点初始化:\n start_job.sh single-init"  $ECHO_COLOR
         ;;
         *)
             diyecho "作用:\n kubernetes部署 \n"  $ECHO_COLOR
             diyecho "用法:\n start_job.sh  [选项] ... [参数] ...\n\n选项列表:"  $ECHO_COLOR
-            diyecho "etcd          -- etcd工具"  $ECHO_COLOR
-            diyecho "reset         -- 重置"  $ECHO_COLOR
-            diyecho "single-init   -- 单节点初始化"  $ECHO_COLOR
+            diyecho "install <mode>  -- 安装集群: single|ha1|ha2"  $ECHO_COLOR
+            diyecho "etcd install     -- 安装etcd"  $ECHO_COLOR
+            diyecho "reset            -- 重置集群"  $ECHO_COLOR
         esac
 }
 
@@ -32,7 +36,7 @@ case $1 in
   etcd)
       case $2 in
       install)
-          ansible-playbook -i hosts.ini  tasks/task-etcd.yaml
+          ansible-playbook -i inventory/hosts.ini  tasks/task-etcd.yaml
       ;;
       *)
        usage etcd
@@ -40,11 +44,25 @@ case $1 in
      ;;
      esac
   ;;
-  reset)
-    ansible-playbook -i hosts.ini tasks/task-reset.yaml
+  install)
+      case $2 in
+      single)
+          ansible-playbook -i inventory/hosts.ini tasks/task-single-init.yaml
+      ;;
+      ha1)
+          ansible-playbook -i inventory/hosts.ini tasks/task-ha-init-mode1.yaml
+      ;;
+      ha2)
+          ansible-playbook -i inventory/hosts.ini tasks/task-ha-init-mode2-binetcd.yaml
+      ;;
+      *)
+       usage install
+       exit 1
+     ;;
+     esac
   ;;
-  single-init)
-    ansible-playbook -i inventory/hosts.single.ini tasks/task-single-init.yaml
+  reset)
+    ansible-playbook -i inventory/hosts.ini tasks/task-reset.yaml
   ;;
   *)
     usage

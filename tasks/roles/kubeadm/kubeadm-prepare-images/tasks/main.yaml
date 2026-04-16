@@ -1,19 +1,7 @@
-  - name: get kubeadm config images list
-    shell: kubeadm config images list --kubernetes-version {{kubeadm_version}} --image-repository {{docker_pull_registry_url}}
-    register: kubeadm_images
-
-  - debug: var=kubeadm_images.stdout_lines verbosity=0
-
-  - name: docker pull images
-    shell: nerdctl pull "{{item}}"
-    with_items: "{{kubeadm_images.stdout_lines}}"
-
-  - name: copy push_images.sh 
-    template:
-      src: push_images.sh.j2
-      dest: /tmp/push_images.sh
-      mode: 0755
-
-  - name: nerdctl push images to registry
-    shell: "bash /tmp/push_images.sh {{item}}"
-    with_items: "{{kubeadm_images.stdout_lines}}"
+  - name: kubeadm pull required images
+    shell: >
+      kubeadm config images pull
+      --image-repository {{docker_pull_registry_url}}
+      --kubernetes-version {{kubeadm_version}}
+    register: kubeadm_pull_result
+    changed_when: "'Pulled' in kubeadm_pull_result.stdout"

@@ -7,26 +7,18 @@
 + group_vars/all 配置完成
 + tools/ 目录存在
   + tools/ 目录下 containerd 安装包
++ 镜像仓库配置
+  + 手动安装镜像仓库 harbor
+  + 外接已经存在的镜像仓库
 + kubeadm 镜像提前准备
-
-
-
 
 ## 单节点集群
 
 ###  准备信息
 kubeadm 镜像提前准备
 
-####  master部署: 
-ansible-playbook -i hosts tasks/task-single-init.yaml
-
-#### 添加新节点:
-ansible-playbook -i hosts tasks/task-add-node.yaml
-
-#### 卸载:
-ansible-playbook -i hosts tasks/task-reset.yaml
-
-
+通过 start_job.sh 部署单节点集群
+start_job.sh install single
 
 
 ## 高可用集群

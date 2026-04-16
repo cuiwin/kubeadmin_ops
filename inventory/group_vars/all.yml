@@ -6,12 +6,58 @@ BIN_DIR: "/usr/local/bin"
 CA_DIR: "/etc/kubernetes/pki"
 CA_ETCD_DIR: "/etc/kubernetes/pki/etcd"
 
-# ------- 镜像仓库      ------------
-docker_registry_url: "reg.innerk8s.io:5000"
+
+# --------  部署配置  ----------
+
+# ---------containerd 配置--------------
+nerdctl_version: 1.7.7
+# 这个包里面自动包含了containerd 和 nerdctl
+nerdctl_full_tarball: "nerdctl-full-{{ nerdctl_version }}-linux-amd64.tar.gz"
+containerd_config_dir: /etc/containerd
+containerd_docker_io_server: "https://registry-1.docker.io"
+containerd_docker_io_mirrors:
+  - url: "https://docker.1ms.run"
+    capabilities: ["pull", "resolve"]
+  - url: "https://docker.m.daocloud.io"
+    capabilities: ["pull", "resolve"]
+  - url: "https://mirror.ccs.tencentyun.com"
+    capabilities: ["pull", "resolve"]
+
+# 部署配置 同时对应了 kubectl kubelet 版本
+kubeadm_version: 1.31.0
+pod_network_cidr: 10.10.0.0/16
+service_cidr: 10.96.0.0/16
+
+
+# 高可用负载DNS地址 
+# DNS服务方式 (hosts/bind)
+dns_service: "hosts"
+# 如果启用的bind方式，需要指定bind主节点的IP
+bind_master_ip: "192.168.37.200"
+
+
+LOAD_BALANCER_CONTROL_PLANE_ENDPOINTS: apiserver.innerk8s.io
+LOAD_BALANCER_PORT: 6443
+
+# -------  镜像仓库 ------------
+
+# 镜像仓库模式: internal(自建) / external(外接)
+registry_mode: "external"
+# 镜像仓库协议: http / https
+registry_protocol: "http"
+
+docker_registry_url: "reg.innerk8s.io"
+docker_registry_ip: "192.168.37.200"
+registry_name: admin
+registry_passwd: Harbor123456
+harbor_project: "k8s"
+
+# 拉取镜像地址
 docker_aliregistry_url: "registry.cn-hangzhou.aliyuncs.com"
 docker_pull_registry_url: "registry.cn-hangzhou.aliyuncs.com/google_containers"
-registry_name: admin
-registry_passwd: Fl8nWNKBQ!T1
+
+
+
 
 
 # --------  Bind 安装 ------------
@@ -26,17 +72,6 @@ ns_domain: "{{ cluster_name | default(cluster.local) }}"
 WEBMIN_INIT_REFERERS: "ns1.yyuap.io"
 bind_image_repo: "{{ docker_registry_url }}/dns/bind"
 bind_image_tag: 9.16-webmin-alpine
-
-
-# 部署配置 同时对应了 kubectl kubelet 版本
-kubeadm_version: 1.31.0
-pod_network_cidr: 10.10.0.0/16
-service_cidr: 10.96.0.0/16
-
-
-# 高可用负载DNS地址 
-LOAD_BALANCER_DNS: apiserver.innerk8s.io
-LOAD_BALANCER_PORT: 8443
 
 
 # Network implementation('flannel', 'calico', 'canal')
@@ -56,17 +91,6 @@ ETCD_NODES: "{{ TMP_NODES.rstrip(',') }}"
 # etcd 集群初始状态 new/existing
 CLUSTER_STATE: "new"
 
-# ---------containerd 配置--------------
-nerdctl_version: 1.7.7
-nerdctl_full_tarball: "nerdctl-full-{{ nerdctl_version }}-linux-amd64.tar.gz"
-containerd_config_dir: /etc/containerd
-containerd_docker_io_server: "https://registry-1.docker.io"
-containerd_docker_io_mirrors:
-  - url: "https://docker.1ms.run"
-    capabilities: ["pull", "resolve"]
-  - url: "https://docker.m.daocloud.io"
-    capabilities: ["pull", "resolve"]
-  - url: "https://mirror.ccs.tencentyun.com"
-    capabilities: ["pull", "resolve"]
+
 
 

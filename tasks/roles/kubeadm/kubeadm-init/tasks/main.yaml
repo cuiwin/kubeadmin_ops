@@ -1,17 +1,46 @@
-  - name: Check if kubeadm has already run
-    stat:
-      path: "/etc/kubernetes/pki/ca.key"
-    register: kubeadm_ca
+- name: kubeadm-init | Check if kubeadm has already run
+  stat:
+    path: "/etc/kubernetes/pki/ca.key"
+  register: kubeadm_ca
 
-  - name: kubeadm-init | make sure exists of /etc/kubernetes
-    file:
-      path: /etc/kubernetes
-      state: directory
+- name: kubeadm-init | kubeadm pull required images
+  shell: >
+    kubeadm config images pull
+    --image-repository {{docker_pull_registry_url}}
+    --kubernetes-version {{kubeadm_version}}
+  register: kubeadm_pull_result
+  changed_when: "'Pulled' in kubeadm_pull_result.stdout"
 
-  - name: kubeadm-init | Copy kubeadm Config file
-    template: 
-      src: kubeadm-config.yaml.j2
-      dest: /etc/kubernetes/kubeadm-config.yaml
+- name: kubeadm-init | check Pulled images
+  debug: var=kubeadm_pull_result.stdout verbosity=0
+
+
+- name: kubeadm init | init cluster
+  shell: |
+    kubeadm init \
+    --control-plane-endpoint "{{LOAD_BALANCER_CONTROL_PLANE_ENDPOINTS}}:{{LOAD_BALANCER_PORT}}" \
+    --apiserver-advertise-address {{ inventory_hostname }} \
+    --image-repository {{docker_pull_registry_url}} \
+    --kubernetes-version {{kubeadm_version}} \
+    --pod-network-cidr {{pod_network_cidr}} \
+    --service-cidr {{service_cidr}}
+  when: not kubeadm_ca.stat.exists
+  run_once: yes
+  register: init_cluster
+
+- debug:
+    msg: "{{ init_cluster.stdout.splitlines()}}"
+    verbosity: 0
+
+- debug:
+    msg: "{{ init_cluster.stderr.splitlines()}}"
+  when: init_cluster.stderr is defined and init_cluster.stderr != ""
+
+
+  # - name: kubeadm-init | Copy kubeadm Config file
+  #   template:
+  #     src: kubeadm-config.yaml.j2
+  #     dest: /etc/kubernetes/kubeadm-config.yaml
 
 
   # - name: kubeadm-init | kubeadm init
@@ -19,79 +48,66 @@
   #     kubeadm init --control-plane-endpoint "{{LOAD_BALANCER_DNS}}:{{LOAD_BALANCER_PORT}}" --upload-certs
   #   args:
   #     chdir: /etc/kubernetes
-  #   when: not kubeadm_ca.stat.exists 
-  #   run_once: yes
-  #   register: init_cluster
-
-
-  - name: kubeadm-init | Create etcd Directorys.
-    file: name={{ item }} state=directory
-    with_items:
-    - "{{ CA_ETCD_DIR }}"
-    when: "'etcd' in groups"
-
-  - name: kubeadm-init | 分发etcd证书相关
-    copy: 
-      src: "{{ CA_ETCD_DIR }}/{{ item }}" 
-      dest: "{{ CA_ETCD_DIR }}/{{ item }}"
-    with_items:
-    - ca.crt
-    when: "'etcd' in groups"
-
-  - name: kubeadm-init | 分发etcd证书相关
-    copy: 
-      src: "{{ CA_DIR }}/{{ item }}" 
-      dest: "{{ CA_DIR }}/{{ item }}"
-    with_items:
-    - apiserver-etcd-client.crt
-    - apiserver-etcd-client.key
-    when: "'etcd' in groups"
-
-
-  - name: kubeadm-init | kubeadm init
-    shell: |
-      kubeadm init --config kubeadm-config.yaml --upload-certs
-    args:
-      chdir: /etc/kubernetes
-    when: not kubeadm_ca.stat.exists 
-    run_once: yes
-    register: init_cluster
-
-
-  # - name: kubeadm init
-  #   shell: |
-  #     kubeadm  init \
-  #     --apiserver-advertise-address={{ inventory_hostname }} \
-  #     --apiserver-bind-port=6443 \
-  #     --kubernetes-version={{kubeadm_version}} \
-  #     --pod-network-cidr={{pod_network_cidr}} \
-  #     --service-cidr={{service_cidr}} \
-  #     --image-repository=registry.cn-hangzhou.aliyuncs.com/google_containers \
-  #     --ignore-preflight-errors=swap
   #   when: not kubeadm_ca.stat.exists
   #   run_once: yes
   #   register: init_cluster
-  - debug: var=init_cluster verbosity=0
 
-  - name: kubeadm-init | load balance add server
-    lineinfile:
-      dest: /etc/haproxy/haproxy.cfg
-      insertafter: 'balance     roundrobin'
-      line: "    server  {{ansible_hostname}}  {{inventory_hostname}}:6443 check"
-    delegate_to: "{{ groups['haproxy'][0] }}"
 
-  - name: kubeadm-init | Create Kubernetes config directory
-    file:
-      path: ".kube/"
-      state: directory
+  # - name: kubeadm-init | Create etcd Directorys.
+  #   file: name={{ item }} state=directory
+  #   with_items:
+  #   - "{{ CA_ETCD_DIR }}"
+  #   when: "'etcd' in groups"
 
-  - name: kubeadm-init | Copy admin.conf to Home directory
-    when: init_cluster is succeeded
-    copy:
-      src: "/etc/kubernetes/admin.conf"
-      dest: ".kube/config"
-      owner: "{{ ansible_user | default(ansible_user_id) }}"
-      group: "{{ ansible_user | default(ansible_user_id) }}"
-      mode: 0755
-      remote_src: true
+  # - name: kubeadm-init | 分发etcd证书相关
+  #   copy:
+  #     src: "{{ CA_ETCD_DIR }}/{{ item }}"
+  #     dest: "{{ CA_ETCD_DIR }}/{{ item }}"
+  #   with_items:
+  #   - ca.crt
+  #   when: "'etcd' in groups"
 
+  # - name: kubeadm-init | 分发etcd证书相关
+  #   copy:
+  #     src: "{{ CA_DIR }}/{{ item }}"
+  #     dest: "{{ CA_DIR }}/{{ item }}"
+  #   with_items:
+  #   - apiserver-etcd-client.crt
+  #   - apiserver-etcd-client.key
+  #   when: "'etcd' in groups"
+
+
+  # - name: kubeadm-init | kubeadm init
+  #   shell: |
+  #     kubeadm init --config kubeadm-config.yaml --upload-certs
+  #   args:
+  #     chdir: /etc/kubernetes
+  #   when: not kubeadm_ca.stat.exists
+  #   run_once: yes
+  #   register: init_cluster
+
+
+
+
+  # - name: kubeadm-init | load balance add server
+  #   lineinfile:
+  #     dest: /etc/haproxy/haproxy.cfg
+  #     insertafter: 'balance     roundrobin'
+  #     line: "    server  {{ansible_hostname}}  {{inventory_hostname}}:6443 check"
+  #   delegate_to: "{{ groups['haproxy'][0] }}"
+
+- name: kubeadm-init | Create Kubernetes config directory
+  file:
+    path: "~{{ ansible_user | default(ansible_user_id) }}/.kube/"
+    state: directory
+  when: init_cluster is succeeded
+
+- name: kubeadm-init | Copy admin.conf to Home directory
+  when: init_cluster is succeeded
+  copy:
+    src: "/etc/kubernetes/admin.conf"
+    dest: "~{{ ansible_user | default(ansible_user_id) }}/.kube/config"
+    owner: "{{ ansible_user | default(ansible_user_id) }}"
+    group: "{{ ansible_user | default(ansible_user_id) }}"
+    mode: 0644
+    remote_src: true
