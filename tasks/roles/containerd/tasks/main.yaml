@@ -7,13 +7,18 @@
   with_items:
   - "{{ containerd_config_dir }}"
 
-- name: containerd | Copy nerdctl-full tarball from local tools directory
+- name: containerd | Copy nerdctl tarball from local tools directory
   copy:
     src: "{{ BASE_DIR }}/tools/{{ nerdctl_full_tarball }}"
     dest: "/tmp/{{ nerdctl_full_tarball }}"
     mode: 0644
 
-- name: containerd | Unpack containerd binaries and CNI plugins from nerdctl-full tarball
+# - name: containerd | Install tar for unpacking
+#   dnf:
+#     name: tar
+#     state: present
+
+- name: containerd | Unpack nerdctl binaries and CNI plugins from nerdctl tarball
   unarchive:
     src: "/tmp/{{ nerdctl_full_tarball }}"
     dest: /tmp
@@ -56,11 +61,19 @@
     regexp: '^config_path = ""'
     replace: 'config_path = "/etc/containerd/certs.d"'
 
-- name: containerd | Set sandbox_image to use mirror registry
+- name: containerd | Set sandbox_image for containerd 1.x (CRI v1)
   replace:
     path: "{{ containerd_config_dir }}/config.toml"
     regexp: '^\s*sandbox_image = "registry.k8s.io/pause:3\.(\d+)"'
     replace: '  sandbox_image = "{{ docker_pull_registry_url }}/pause:3.\1"'
+  ignore_errors: yes
+
+- name: containerd | Set sandbox for containerd 2.x (CRI v1 new structure)
+  replace:
+    path: "{{ containerd_config_dir }}/config.toml"
+    regexp: '^\s*sandbox = ''registry\.k8s\.io/pause:3\.(\d+)'''
+    replace: '       sandbox = ''{{ docker_pull_registry_url }}/pause:3.\1'''
+  ignore_errors: yes
 
 - name: containerd | Create certs.d docker.io directory
   file:

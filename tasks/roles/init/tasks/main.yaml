@@ -6,9 +6,16 @@
       state: stopped
       enabled: no
 
-  - name: Init | Disable SELinux
-    selinux:
-      state: disabled
+  - name: Init | Disable SELinux temporarily
+    command: setenforce 0
+    changed_when: yes
+    ignore_errors: yes
+
+  - name: Init | Disable SELinux permanently
+    replace:
+      path: /etc/selinux/config
+      regexp: '^SELINUX=enforcing'
+      replace: 'SELINUX=disabled'
 
   - name: Init | Disable swap
     command: swapoff -a
@@ -43,6 +50,12 @@
   - name: Init | Apply sysctl settings
     command: sysctl -p /etc/sysctl.d/k8s.conf
     changed_when: yes
+
+  - name: Init | Create /etc/sysconfig/modules directory
+    file:
+      path: /etc/sysconfig/modules
+      state: directory
+      mode: '0755'
 
   - name: Init | Configure ipvs modules
     copy:
@@ -94,23 +107,23 @@
       path: /root/.ssh
       state: directory
 
-  - name: "for without password login"
-    copy:
-      src: files/ssh/id_rsa
-      dest: /root/.ssh/id_rsa
-      mode: 0600
+  # - name: "for without password login"
+  #   copy:
+  #     src: files/ssh/id_rsa
+  #     dest: /root/.ssh/id_rsa
+  #     mode: 0600
 
-  - name: "for without password login"
-    copy:
-      src: files/ssh/id_rsa.pub
-      dest: /root/.ssh/id_rsa.pub
-      mode: 0600
+  # - name: "for without password login"
+  #   copy:
+  #     src: files/ssh/id_rsa.pub
+  #     dest: /root/.ssh/id_rsa.pub
+  #     mode: 0600
 
-  - name: "for without password login"
-    copy:
-      src: files/ssh/authorized_keys
-      dest: /root/.ssh/authorized_keys
-      mode: 0600
+  # - name: "for without password login"
+  #   copy:
+  #     src: files/ssh/authorized_keys
+  #     dest: /root/.ssh/authorized_keys
+  #     mode: 0600
 
 # 新增dns服务器
   # - name: "Init | 配置DNS"

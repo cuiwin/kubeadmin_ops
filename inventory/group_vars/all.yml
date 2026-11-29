@@ -10,9 +10,11 @@ CA_ETCD_DIR: "/etc/kubernetes/pki/etcd"
 # --------  部署配置  ----------
 
 # ---------containerd 配置--------------
-nerdctl_version: 1.7.7
+containerd_version: 2.1.4 
+nerdctl_version: 2.1.4
 # 这个包里面自动包含了containerd 和 nerdctl
 nerdctl_full_tarball: "nerdctl-full-{{ nerdctl_version }}-linux-amd64.tar.gz"
+containerd_install_tarball: "containerd-{{ containerd_version }}-linux-amd64.tar.gz"
 containerd_config_dir: /etc/containerd
 containerd_docker_io_server: "https://registry-1.docker.io"
 containerd_docker_io_mirrors:
@@ -23,9 +25,11 @@ containerd_docker_io_mirrors:
   - url: "https://mirror.ccs.tencentyun.com"
     capabilities: ["pull", "resolve"]
 
+
+
 # 部署配置 同时对应了 kubectl kubelet 版本
 kubeadm_version: 1.31.0
-pod_network_cidr: 10.10.0.0/16
+pod_network_cidr: 10.244.0.0/16
 service_cidr: 10.96.0.0/16
 
 
@@ -57,6 +61,12 @@ docker_aliregistry_url: "registry.cn-hangzhou.aliyuncs.com"
 docker_pull_registry_url: "registry.cn-hangzhou.aliyuncs.com/google_containers"
 
 
+# --------  网络插件 ------------
+# Network implementation('flannel', 'calico', 'canal')
+network: calico
+network_dir: /etc/kubernetes/network
+network_interface: ''
+flannel_cni_opts: "--iface={{ network_interface }}"
 
 
 
@@ -72,13 +82,6 @@ ns_domain: "{{ cluster_name | default(cluster.local) }}"
 WEBMIN_INIT_REFERERS: "ns1.yyuap.io"
 bind_image_repo: "{{ docker_registry_url }}/dns/bind"
 bind_image_tag: 9.16-webmin-alpine
-
-
-# Network implementation('flannel', 'calico', 'canal')
-network: calico
-network_dir: /etc/kubernetes/network
-network_interface: ''
-flannel_cni_opts: "--iface={{ network_interface }}"
 
 
 # ---------ETCD 配置--------------

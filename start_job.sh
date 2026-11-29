@@ -20,6 +20,12 @@ function usage(){
             diyecho "  ha1     -- HA高可用 (stacked etcd)"  $ECHO_COLOR
             diyecho "  ha2     -- HA高可用 (external etcd)"  $ECHO_COLOR
         ;;
+        add-node)
+            diyecho "添加新节点:\n start_job.sh add-node [node_ip]\n"  $ECHO_COLOR
+            diyecho "示例:\n"  $ECHO_COLOR
+            diyecho "  start_job.sh add-node              -- 添加所有新节点"  $ECHO_COLOR
+            diyecho "  start_job.sh add-node 192.168.1.100 -- 添加指定节点"  $ECHO_COLOR
+        ;;
         reset)
             diyecho "重置:\n start_job.sh reset"  $ECHO_COLOR
         ;;
@@ -27,6 +33,7 @@ function usage(){
             diyecho "作用:\n kubernetes部署 \n"  $ECHO_COLOR
             diyecho "用法:\n start_job.sh  [选项] ... [参数] ...\n\n选项列表:"  $ECHO_COLOR
             diyecho "install <mode>  -- 安装集群: single|ha1|ha2"  $ECHO_COLOR
+            diyecho "add-node [ip]    -- 添加新节点到集群"  $ECHO_COLOR
             diyecho "etcd install     -- 安装etcd"  $ECHO_COLOR
             diyecho "reset            -- 重置集群"  $ECHO_COLOR
         esac
@@ -60,6 +67,13 @@ case $1 in
        exit 1
      ;;
      esac
+  ;;
+  add-node)
+      if [ -z "$2" ]; then
+          ansible-playbook -i inventory/hosts.ini tasks/task-add-node.yaml
+      else
+          ansible-playbook -i inventory/hosts.ini tasks/task-add-node.yaml --limit $2
+      fi
   ;;
   reset)
     ansible-playbook -i inventory/hosts.ini tasks/task-reset.yaml

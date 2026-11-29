@@ -9,9 +9,9 @@
       path: "{{ network_dir }}"
       state: directory
 
-  - name: "copy {{network}}.yml " 
-    template: 
-      src: "{{network}}.yml.j2"
+  - name: "copy {{network}}.yml"
+    template:
+      src: "{% if (kubeadm_version.split('.')[0] ~ '.' ~ kubeadm_version.split('.')[1]) is version('1.29', '>=') and (kubeadm_version.split('.')[0] ~ '.' ~ kubeadm_version.split('.')[1]) is version('1.32', '<=') %}calico_v3.29.7.yml.j2{% endif %}"
       dest: "{{network_dir}}/{{network}}.yml"
 
 

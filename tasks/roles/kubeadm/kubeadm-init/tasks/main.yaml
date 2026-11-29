@@ -31,10 +31,12 @@
 - debug:
     msg: "{{ init_cluster.stdout.splitlines()}}"
     verbosity: 0
+  when: init_cluster is defined and init_cluster.stdout is defined
 
 - debug:
     msg: "{{ init_cluster.stderr.splitlines()}}"
-  when: init_cluster.stderr is defined and init_cluster.stderr != ""
+    verbosity: 0
+  when: init_cluster is defined and init_cluster.stderr is defined and init_cluster.stderr != ""
 
 
   # - name: kubeadm-init | Copy kubeadm Config file

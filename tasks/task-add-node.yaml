@@ -1,6 +1,6 @@
 ---
 
-- hosts: kubeadm-nodes
+- hosts: kubeadm-new-nodes
   vars:
   tasks:
   - name: clear
@@ -28,9 +28,9 @@
     ignore_errors: true   
 
 
-- hosts: kubeadm-nodes
+- hosts: kubeadm-new-nodes
   roles:
     - role: init
-    - role: docker
-    - role: kubeadm/kubeadm-install  
+    - role: containerd
+    - role: kubeadm/kubeadm-install
     - role: kubeadm/kubeadm-join-node
